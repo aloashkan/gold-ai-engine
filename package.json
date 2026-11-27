@@ -7,6 +7,6 @@
   },
   "dependencies": {
     "ws": "^8.18.0",
-    "protobufjs": "^7.4.0"
+    "@max89701/ctrader-layer": "^1.0.0"
   }
 }
