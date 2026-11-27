@@ -11,7 +11,8 @@ function connect() {
 
   ws.on('open', () => {
     console.log("WebSocket connected to cTrader demo server!");
-    console.log("Ready for authentication...");
+    console.log("Sending application auth request...");
+    // Auth message will be added in next step
   });
 
   ws.on('message', (data) => {
