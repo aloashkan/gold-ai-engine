@@ -1,35 +1,32 @@
-const WebSocket = require('ws');
-const protobuf = require('protobufjs');
+const { CTraderConnection } = require("@max89701/ctrader-layer");
 
 console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
-console.log("Protobuf library loaded: Yes");
 
-function connect() {
-  const ws = new WebSocket('wss://demo.ctraderapi.com:5035');
-
-  ws.on('open', () => {
-    console.log("WebSocket connected to cTrader demo server!");
-    console.log("Sending application auth request...");
-    // Auth message will be added in next step
+async function start() {
+  const connection = new CTraderConnection({
+    host: "demo.ctraderapi.com",
+    port: 5035,
   });
 
-  ws.on('message', (data) => {
-    console.log("Received message from cTrader, length:", data.length);
+  connection.on("open", () => {
+    console.log("Connected to cTrader!");
   });
 
-  ws.on('error', (err) => {
-    console.log("WebSocket error:", err.message);
+  connection.on("error", (err) => {
+    console.log("Error:", err.message);
   });
 
-  ws.on('close', () => {
-    console.log("WebSocket closed, reconnecting in 5 seconds...");
-    setTimeout(connect, 5000);
-  });
+  try {
+    await connection.open();
+    console.log("Connection opened, ready for auth...");
+  } catch (err) {
+    console.log("Failed to connect:", err.message);
+  }
 }
 
-connect();
+start();
 
 setInterval(() => {
   console.log("Alive at", new Date().toISOString());
