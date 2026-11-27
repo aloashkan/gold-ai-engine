@@ -19,7 +19,17 @@ async function start() {
   });
 
   connection.on("ProtoOAApplicationAuthRes", (payload) => {
-    console.log("Application auth response received:", JSON.stringify(payload));
+    console.log("Application auth successful!");
+  });
+
+  connection.on("ProtoOASymbolsListRes", (payload) => {
+    console.log("Symbols list received. Count:", payload.symbol ? payload.symbol.length : 0);
+    const gold = payload.symbol && payload.symbol.find(s => s.symbolName === "XAUUSD");
+    if (gold) {
+      console.log("XAUUSD found! Symbol ID:", gold.symbolId);
+    } else {
+      console.log("XAUUSD not found in list.");
+    }
   });
 
   try {
@@ -32,6 +42,17 @@ async function start() {
     });
 
     console.log("Application auth request sent successfully!");
+
+    // Request symbols list after auth
+    setTimeout(async () => {
+      try {
+        await connection.sendCommand("ProtoOASymbolsListReq", {});
+        console.log("Symbols list request sent.");
+      } catch (err) {
+        console.log("Failed to request symbols:", err.message);
+      }
+    }, 2000);
+
   } catch (err) {
     console.log("Auth or connection failed:", err.message);
   }
