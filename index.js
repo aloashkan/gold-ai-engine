@@ -1,8 +1,10 @@
 const WebSocket = require('ws');
+const protobuf = require('protobufjs');
 
 console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
+console.log("Protobuf library loaded: Yes");
 
 function connect() {
   const ws = new WebSocket('wss://demo.ctraderapi.com:5035');
