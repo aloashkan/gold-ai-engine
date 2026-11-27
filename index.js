@@ -3,7 +3,20 @@ const WebSocket = require('ws');
 console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
-console.log("WebSocket library loaded: Yes");
+
+const ws = new WebSocket('wss://demo.ctraderapi.com:5035');
+
+ws.on('open', () => {
+  console.log("WebSocket connected to cTrader demo server!");
+});
+
+ws.on('error', (err) => {
+  console.log("WebSocket error:", err.message);
+});
+
+ws.on('close', () => {
+  console.log("WebSocket closed");
+});
 
 setInterval(() => {
   console.log("Alive at", new Date().toISOString());
