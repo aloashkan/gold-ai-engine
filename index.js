@@ -9,6 +9,11 @@ function connect() {
 
   ws.on('open', () => {
     console.log("WebSocket connected to cTrader demo server!");
+    console.log("Ready for authentication...");
+  });
+
+  ws.on('message', (data) => {
+    console.log("Received message from cTrader, length:", data.length);
   });
 
   ws.on('error', (err) => {
