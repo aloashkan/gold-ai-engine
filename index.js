@@ -18,6 +18,10 @@ async function start() {
     console.log("Error:", err.message);
   });
 
+  connection.on("ProtoOAApplicationAuthRes", (payload) => {
+    console.log("Application auth response received:", JSON.stringify(payload));
+  });
+
   try {
     await connection.open();
     console.log("Connection opened, sending auth...");
