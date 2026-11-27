@@ -20,9 +20,16 @@ async function start() {
 
   try {
     await connection.open();
-    console.log("Connection opened, ready for auth...");
+    console.log("Connection opened, sending auth...");
+
+    await connection.sendCommand("ProtoOAApplicationAuthReq", {
+      clientId: process.env.CTRADER_CLIENT_ID,
+      clientSecret: process.env.CTRADER_CLIENT_SECRET,
+    });
+
+    console.log("Application auth request sent successfully!");
   } catch (err) {
-    console.log("Failed to connect:", err.message);
+    console.log("Auth or connection failed:", err.message);
   }
 }
 
