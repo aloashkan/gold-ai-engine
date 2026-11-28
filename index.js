@@ -10,6 +10,7 @@ let systemStatus = {
   database: "unknown",
   ctrader: "disconnected",
   lastAlive: null,
+  readyForData: false,
 };
 
 console.log("Gold AI Engine is running!");
@@ -24,6 +25,7 @@ app.get("/", (req, res) => {
     message: "Gold AI Engine is live",
     database: systemStatus.database,
     ctrader: systemStatus.ctrader,
+    readyForData: systemStatus.readyForData,
   });
 });
 
@@ -45,6 +47,15 @@ app.get("/test-db", async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+app.get("/ready", (req, res) => {
+  res.json({
+    ready: !!process.env.CTRADER_ACCESS_TOKEN,
+    message: process.env.CTRADER_ACCESS_TOKEN
+      ? "Access Token is set. Ready for account authentication and market data."
+      : "Waiting for Access Token. Once the new cTrader app is Active, add CTRADER_ACCESS_TOKEN variable.",
+  });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
@@ -130,6 +141,7 @@ function connectToCTrader() {
       console.log("Application auth request sent successfully!");
 
       if (process.env.CTRADER_ACCESS_TOKEN) {
+        systemStatus.readyForData = true;
         console.log("Access Token available, ready for account auth.");
       } else {
         console.log("Waiting for Access Token to request accounts...");
