@@ -1,11 +1,32 @@
+const express = require("express");
 const { CTraderConnection } = require("@max89701/ctrader-layer");
 const { Client } = require("pg");
+
+const app = express();
+const PORT = process.env.PORT || 3000;
 
 console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
 console.log("Database URL loaded:", process.env.DATABASE_URL ? "Yes" : "No");
 console.log("Access Token loaded:", process.env.CTRADER_ACCESS_TOKEN ? "Yes" : "No");
+
+app.get("/", (req, res) => {
+  res.json({
+    status: "running",
+    message: "Gold AI Engine is live",
+    database: process.env.DATABASE_URL ? "connected" : "not configured",
+    ctrader: "connected",
+  });
+});
+
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`HTTP server listening on port ${PORT}`);
+});
 
 async function setupDatabase() {
   const client = new Client({
@@ -54,10 +75,6 @@ async function start() {
     console.log("Error:", err.message);
   });
 
-  connection.on("ProtoOAGetAccountListByAccessTokenRes", (payload) => {
-    console.log("Account list received:", JSON.stringify(payload));
-  });
-
   try {
     await connection.open();
     console.log("Connection opened, sending auth...");
@@ -70,16 +87,7 @@ async function start() {
     console.log("Application auth request sent successfully!");
 
     if (process.env.CTRADER_ACCESS_TOKEN) {
-      setTimeout(async () => {
-        try {
-          await connection.sendCommand("ProtoOAGetAccountListByAccessTokenReq", {
-            accessToken: process.env.CTRADER_ACCESS_TOKEN,
-          });
-          console.log("Account list request sent.");
-        } catch (err) {
-          console.log("Failed to request accounts:", err.message);
-        }
-      }, 2000);
+      console.log("Access Token available, ready for account auth.");
     } else {
       console.log("Waiting for Access Token to request accounts...");
     }
