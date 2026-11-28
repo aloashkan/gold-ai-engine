@@ -2,6 +2,7 @@ const express = require("express");
 const { CTraderConnection } = require("@max89701/ctrader-layer");
 const { Client } = require("pg");
 const { analyzeMarketStructure, analyzeMultiTimeframe } = require("./analysis");
+const { analyzeNewsTrading, analyzeScalping } = require("./strategies");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -77,6 +78,44 @@ app.get("/analyze-test", (req, res) => {
   ];
 
   const result = analyzeMultiTimeframe(sample, sample, sample, sample);
+  res.json(result);
+});
+
+app.get("/scalping-test", (req, res) => {
+  const sample = [
+    { high: 2000, low: 1990, close: 1995 },
+    { high: 2005, low: 1992, close: 2002 },
+    { high: 2010, low: 1998, close: 2008 },
+    { high: 2012, low: 2000, close: 2005 },
+    { high: 2015, low: 2003, close: 2011 },
+    { high: 2018, low: 2006, close: 2014 },
+    { high: 2020, low: 2008, close: 2016 },
+    { high: 2022, low: 2010, close: 2018 },
+    { high: 2025, low: 2012, close: 2020 },
+    { high: 2028, low: 2015, close: 2024 },
+    { high: 2030, low: 2018, close: 2026 },
+  ];
+
+  const result = analyzeScalping(sample, sample, sample, sample);
+  res.json(result);
+});
+
+app.get("/news-test", (req, res) => {
+  const sample = [
+    { high: 2000, low: 1990, close: 1995 },
+    { high: 2005, low: 1992, close: 2002 },
+    { high: 2010, low: 1998, close: 2008 },
+    { high: 2012, low: 2000, close: 2005 },
+    { high: 2015, low: 2003, close: 2011 },
+    { high: 2018, low: 2006, close: 2014 },
+    { high: 2020, low: 2008, close: 2016 },
+    { high: 2022, low: 2010, close: 2018 },
+    { high: 2025, low: 2012, close: 2020 },
+    { high: 2028, low: 2015, close: 2024 },
+    { high: 2030, low: 2018, close: 2026 },
+  ];
+
+  const result = analyzeNewsTrading("NFP", sample, sample, sample, sample);
   res.json(result);
 });
 
