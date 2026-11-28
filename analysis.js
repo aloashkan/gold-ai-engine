@@ -13,23 +13,6 @@ function findSwings(candles, lookback = 3) {
   return swings;
 }
 
-function detectEqualHighsLows(swings, tolerance = 2) {
-  const equalHighs = [];
-  const equalLows = [];
-
-  for (let i = 1; i < swings.highs.length; i++) {
-    if (Math.abs(swings.highs[i].price - swings.highs[i - 1].price) <= tolerance) {
-      equalHighs.push(swings.highs[i]);
-    }
-  }
-  for (let i = 1; i < swings.lows.length; i++) {
-    if (Math.abs(swings.lows[i].price - swings.lows[i - 1].price) <= tolerance) {
-      equalLows.push(swings.lows[i]);
-    }
-  }
-  return { equalHighs, equalLows };
-}
-
 function detectTrend(candles) {
   if (candles.length < 8) return "RANGE";
 
@@ -81,6 +64,19 @@ function detectBOS(candles, trend) {
   return false;
 }
 
+function detectCHoCH(candles, trend) {
+  if (candles.length < 8) return false;
+  const swings = findSwings(candles);
+
+  if (trend === "BULLISH" && swings.lows.length >= 2) {
+    return swings.lows[swings.lows.length - 1].price < swings.lows[swings.lows.length - 2].price;
+  }
+  if (trend === "BEARISH" && swings.highs.length >= 2) {
+    return swings.highs[swings.highs.length - 1].price > swings.highs[swings.highs.length - 2].price;
+  }
+  return false;
+}
+
 function analyzeMarketStructure(candles, timeframe = "M5") {
   if (!candles || candles.length < 10) {
     return {
@@ -93,19 +89,20 @@ function analyzeMarketStructure(candles, timeframe = "M5") {
   const trend = detectTrend(candles);
   const liquidityHunted = detectLiquiditySweep(candles, trend);
   const bos = detectBOS(candles, trend);
-  const swings = findSwings(candles);
-  const equalLevels = detectEqualHighsLows(swings);
+  const choch = detectCHoCH(candles, trend);
   const last = candles[candles.length - 1];
 
   let signal = "NO TRADE";
   let reason = "No confirmed liquidity setup";
 
-  if (liquidityHunted && trend === "BULLISH" && bos) {
+  if (liquidityHunted && trend === "BULLISH" && bos && !choch) {
     signal = "BUY";
-    reason = "Bullish structure + liquidity sweep + BOS";
-  } else if (liquidityHunted && trend === "BEARISH" && bos) {
+    reason = "Bullish structure + liquidity sweep + BOS (no CHoCH)";
+  } else if (liquidityHunted && trend === "BEARISH" && bos && !choch) {
     signal = "SELL";
-    reason = "Bearish structure + liquidity sweep + BOS";
+    reason = "Bearish structure + liquidity sweep + BOS (no CHoCH)";
+  } else if (choch) {
+    reason = "Change of Character detected. Structure may be shifting.";
   }
 
   return {
@@ -115,8 +112,7 @@ function analyzeMarketStructure(candles, timeframe = "M5") {
     trend,
     liquidityHunted,
     bos,
-    equalHighs: equalLevels.equalHighs.length,
-    equalLows: equalLevels.equalLows.length,
+    choch,
     lastClose: last.close,
   };
 }
@@ -133,19 +129,23 @@ function analyzeMultiTimeframe(m30, m15, m5, m1) {
   if (
     m30Analysis.trend === "BULLISH" &&
     m5Analysis.liquidityHunted &&
-    m1Analysis.signal === "BUY"
+    m1Analysis.signal === "BUY" &&
+    !m30Analysis.choch
   ) {
     finalSignal = "BUY";
-    finalReason = "Bullish M30 + confirmed liquidity hunt + BOS on lower timeframes";
+    finalReason = "Bullish M30 + confirmed liquidity + BOS on lower timeframes";
   } else if (
     m30Analysis.trend === "BEARISH" &&
     m5Analysis.liquidityHunted &&
-    m1Analysis.signal === "SELL"
+    m1Analysis.signal === "SELL" &&
+    !m30Analysis.choch
   ) {
     finalSignal = "SELL";
-    finalReason = "Bearish M30 + confirmed liquidity hunt + BOS on lower timeframes";
+    finalReason = "Bearish M30 + confirmed liquidity + BOS on lower timeframes";
   } else if (m30Analysis.trend === "RANGE") {
     finalReason = "M30 is ranging. Waiting for clear liquidity sweep and confirmation.";
+  } else if (m30Analysis.choch) {
+    finalReason = "M30 showing Change of Character. Waiting for clearer structure.";
   }
 
   return {
