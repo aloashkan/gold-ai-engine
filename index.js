@@ -61,7 +61,7 @@ async function setupDatabase() {
 
 setupDatabase();
 
-async function start() {
+function connectToCTrader() {
   const connection = new CTraderConnection({
     host: "demo.ctraderapi.com",
     port: 5035,
@@ -72,32 +72,36 @@ async function start() {
   });
 
   connection.on("error", (err) => {
-    console.log("Error:", err.message);
+    console.log("cTrader error:", err.message);
   });
 
-  try {
-    await connection.open();
-    console.log("Connection opened, sending auth...");
+  connection.on("close", () => {
+    console.log("cTrader connection closed, reconnecting in 10 seconds...");
+    setTimeout(connectToCTrader, 10000);
+  });
 
-    await connection.sendCommand("ProtoOAApplicationAuthReq", {
-      clientId: process.env.CTRADER_CLIENT_ID,
-      clientSecret: process.env.CTRADER_CLIENT_SECRET,
+  connection.open()
+    .then(async () => {
+      console.log("Connection opened, sending auth...");
+      await connection.sendCommand("ProtoOAApplicationAuthReq", {
+        clientId: process.env.CTRADER_CLIENT_ID,
+        clientSecret: process.env.CTRADER_CLIENT_SECRET,
+      });
+      console.log("Application auth request sent successfully!");
+
+      if (process.env.CTRADER_ACCESS_TOKEN) {
+        console.log("Access Token available, ready for account auth.");
+      } else {
+        console.log("Waiting for Access Token to request accounts...");
+      }
+    })
+    .catch((err) => {
+      console.log("Failed to connect to cTrader:", err.message);
+      setTimeout(connectToCTrader, 10000);
     });
-
-    console.log("Application auth request sent successfully!");
-
-    if (process.env.CTRADER_ACCESS_TOKEN) {
-      console.log("Access Token available, ready for account auth.");
-    } else {
-      console.log("Waiting for Access Token to request accounts...");
-    }
-
-  } catch (err) {
-    console.log("Auth or connection failed:", err.message);
-  }
 }
 
-start();
+connectToCTrader();
 
 setInterval(() => {
   console.log("Alive at", new Date().toISOString());
