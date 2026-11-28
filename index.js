@@ -5,6 +5,13 @@ const { Client } = require("pg");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+let systemStatus = {
+  startedAt: new Date().toISOString(),
+  database: "unknown",
+  ctrader: "disconnected",
+  lastAlive: null,
+};
+
 console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
@@ -15,13 +22,17 @@ app.get("/", (req, res) => {
   res.json({
     status: "running",
     message: "Gold AI Engine is live",
-    database: process.env.DATABASE_URL ? "connected" : "not configured",
-    ctrader: "connected",
+    database: systemStatus.database,
+    ctrader: systemStatus.ctrader,
   });
 });
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/status", (req, res) => {
+  res.json(systemStatus);
 });
 
 app.listen(PORT, "0.0.0.0", () => {
@@ -35,6 +46,7 @@ async function setupDatabase() {
 
   try {
     await client.connect();
+    systemStatus.database = "connected";
     console.log("Connected to PostgreSQL successfully!");
 
     await client.query(`
@@ -52,9 +64,22 @@ async function setupDatabase() {
       );
     `);
 
-    console.log("Candles table created or already exists.");
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS analysis_results (
+        id SERIAL PRIMARY KEY,
+        symbol VARCHAR(20) NOT NULL,
+        timeframe VARCHAR(10) NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        signal VARCHAR(20),
+        reason TEXT,
+        data JSONB
+      );
+    `);
+
+    console.log("Tables created or already exist.");
     await client.end();
   } catch (err) {
+    systemStatus.database = "error";
     console.log("Database setup failed:", err.message);
   }
 }
@@ -68,14 +93,17 @@ function connectToCTrader() {
   });
 
   connection.on("open", () => {
+    systemStatus.ctrader = "connected";
     console.log("Connected to cTrader!");
   });
 
   connection.on("error", (err) => {
+    systemStatus.ctrader = "error";
     console.log("cTrader error:", err.message);
   });
 
   connection.on("close", () => {
+    systemStatus.ctrader = "disconnected";
     console.log("cTrader connection closed, reconnecting in 10 seconds...");
     setTimeout(connectToCTrader, 10000);
   });
@@ -96,6 +124,7 @@ function connectToCTrader() {
       }
     })
     .catch((err) => {
+      systemStatus.ctrader = "error";
       console.log("Failed to connect to cTrader:", err.message);
       setTimeout(connectToCTrader, 10000);
     });
@@ -104,5 +133,6 @@ function connectToCTrader() {
 connectToCTrader();
 
 setInterval(() => {
-  console.log("Alive at", new Date().toISOString());
+  systemStatus.lastAlive = new Date().toISOString();
+  console.log("Alive at", systemStatus.lastAlive);
 }, 30000);
