@@ -1,6 +1,7 @@
 const express = require("express");
 const { CTraderConnection } = require("@max89701/ctrader-layer");
 const { Client } = require("pg");
+const { analyzeMarketStructure } = require("./analysis");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -58,6 +59,15 @@ app.get("/ready", (req, res) => {
       ? "Access Token is set. System is ready for market data."
       : "Waiting for Access Token. Once the new cTrader app is Active, add CTRADER_ACCESS_TOKEN variable.",
   });
+});
+
+app.get("/analyze-test", (req, res) => {
+  const sampleCandles = [
+    { high: 2000, low: 1990, close: 1995 },
+    { high: 2010, low: 1998, close: 2005 },
+  ];
+  const result = analyzeMarketStructure(sampleCandles);
+  res.json(result);
 });
 
 app.listen(PORT, "0.0.0.0", () => {
@@ -157,7 +167,7 @@ function connectToCTrader() {
 
     try {
       await connection.sendCommand("ProtoOASymbolsListReq", {
-        ctidTraderAccountId: 0, // will be replaced if needed
+        ctidTraderAccountId: 0,
       });
       console.log("Symbols list request sent.");
     } catch (err) {
