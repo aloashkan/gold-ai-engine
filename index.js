@@ -11,6 +11,7 @@ let systemStatus = {
   ctrader: "disconnected",
   lastAlive: null,
   readyForData: false,
+  xauusdSymbolId: null,
 };
 
 console.log("Gold AI Engine is running!");
@@ -26,6 +27,7 @@ app.get("/", (req, res) => {
     database: systemStatus.database,
     ctrader: systemStatus.ctrader,
     readyForData: systemStatus.readyForData,
+    xauusdSymbolId: systemStatus.xauusdSymbolId,
   });
 });
 
@@ -53,7 +55,7 @@ app.get("/ready", (req, res) => {
   res.json({
     ready: !!process.env.CTRADER_ACCESS_TOKEN,
     message: process.env.CTRADER_ACCESS_TOKEN
-      ? "Access Token is set. Ready for account authentication and market data."
+      ? "Access Token is set. System is ready for market data."
       : "Waiting for Access Token. Once the new cTrader app is Active, add CTRADER_ACCESS_TOKEN variable.",
   });
 });
@@ -131,6 +133,49 @@ function connectToCTrader() {
     setTimeout(connectToCTrader, 10000);
   });
 
+  connection.on("ProtoOAGetAccountListByAccessTokenRes", async (payload) => {
+    console.log("Account list received");
+    if (payload.ctidTraderAccount && payload.ctidTraderAccount.length > 0) {
+      const accountId = payload.ctidTraderAccount[0].ctidTraderAccountId;
+      console.log("Using account ID:", accountId);
+
+      try {
+        await connection.sendCommand("ProtoOAAccountAuthReq", {
+          ctidTraderAccountId: accountId,
+          accessToken: process.env.CTRADER_ACCESS_TOKEN,
+        });
+        console.log("Account auth request sent.");
+      } catch (err) {
+        console.log("Account auth failed:", err.message);
+      }
+    }
+  });
+
+  connection.on("ProtoOAAccountAuthRes", async () => {
+    console.log("Account auth successful!");
+    systemStatus.readyForData = true;
+
+    try {
+      await connection.sendCommand("ProtoOASymbolsListReq", {
+        ctidTraderAccountId: 0, // will be replaced if needed
+      });
+      console.log("Symbols list request sent.");
+    } catch (err) {
+      console.log("Symbols request failed:", err.message);
+    }
+  });
+
+  connection.on("ProtoOASymbolsListRes", (payload) => {
+    console.log("Symbols list received. Count:", payload.symbol ? payload.symbol.length : 0);
+    const gold = payload.symbol && payload.symbol.find(s => s.symbolName === "XAUUSD");
+    if (gold) {
+      systemStatus.xauusdSymbolId = gold.symbolId;
+      console.log("XAUUSD found! Symbol ID:", gold.symbolId);
+    } else {
+      console.log("XAUUSD not found in list.");
+    }
+  });
+
   connection.open()
     .then(async () => {
       console.log("Connection opened, sending auth...");
@@ -141,8 +186,16 @@ function connectToCTrader() {
       console.log("Application auth request sent successfully!");
 
       if (process.env.CTRADER_ACCESS_TOKEN) {
-        systemStatus.readyForData = true;
-        console.log("Access Token available, ready for account auth.");
+        setTimeout(async () => {
+          try {
+            await connection.sendCommand("ProtoOAGetAccountListByAccessTokenReq", {
+              accessToken: process.env.CTRADER_ACCESS_TOKEN,
+            });
+            console.log("Account list request sent.");
+          } catch (err) {
+            console.log("Failed to request accounts:", err.message);
+          }
+        }, 2000);
       } else {
         console.log("Waiting for Access Token to request accounts...");
       }
