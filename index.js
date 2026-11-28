@@ -35,6 +35,18 @@ app.get("/status", (req, res) => {
   res.json(systemStatus);
 });
 
+app.get("/test-db", async (req, res) => {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  try {
+    await client.connect();
+    const result = await client.query("SELECT NOW() as current_time");
+    await client.end();
+    res.json({ success: true, time: result.rows[0].current_time });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`HTTP server listening on port ${PORT}`);
 });
