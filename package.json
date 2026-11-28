@@ -8,6 +8,7 @@
   "dependencies": {
     "ws": "^8.18.0",
     "@max89701/ctrader-layer": "^1.0.0",
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "express": "^4.21.0"
   }
 }
