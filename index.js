@@ -1,8 +1,26 @@
 const { CTraderConnection } = require("@max89701/ctrader-layer");
+const { Client } = require("pg");
 
 console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
+console.log("Database URL loaded:", process.env.DATABASE_URL ? "Yes" : "No");
+
+async function testDatabase() {
+  const client = new Client({
+    connectionString: process.env.DATABASE_URL,
+  });
+
+  try {
+    await client.connect();
+    console.log("Connected to PostgreSQL successfully!");
+    await client.end();
+  } catch (err) {
+    console.log("Database connection failed:", err.message);
+  }
+}
+
+testDatabase();
 
 async function start() {
   const connection = new CTraderConnection({
@@ -18,20 +36,6 @@ async function start() {
     console.log("Error:", err.message);
   });
 
-  connection.on("ProtoOAApplicationAuthRes", (payload) => {
-    console.log("Application auth successful!");
-  });
-
-  connection.on("ProtoOASymbolsListRes", (payload) => {
-    console.log("Symbols list received. Count:", payload.symbol ? payload.symbol.length : 0);
-    const gold = payload.symbol && payload.symbol.find(s => s.symbolName === "XAUUSD");
-    if (gold) {
-      console.log("XAUUSD found! Symbol ID:", gold.symbolId);
-    } else {
-      console.log("XAUUSD not found in list.");
-    }
-  });
-
   try {
     await connection.open();
     console.log("Connection opened, sending auth...");
@@ -42,17 +46,6 @@ async function start() {
     });
 
     console.log("Application auth request sent successfully!");
-
-    // Request symbols list after auth
-    setTimeout(async () => {
-      try {
-        await connection.sendCommand("ProtoOASymbolsListReq", {});
-        console.log("Symbols list request sent.");
-      } catch (err) {
-        console.log("Failed to request symbols:", err.message);
-      }
-    }, 2000);
-
   } catch (err) {
     console.log("Auth or connection failed:", err.message);
   }
