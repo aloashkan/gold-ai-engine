@@ -1,43 +1,52 @@
-function detectTrend(candles) {
-  if (candles.length < 5) return "RANGE";
-
-  let higherHighs = 0;
-  let higherLows = 0;
-  let lowerHighs = 0;
-  let lowerLows = 0;
-
-  for (let i = 2; i < candles.length; i++) {
-    if (candles[i].high > candles[i - 1].high && candles[i - 1].high > candles[i - 2].high) {
-      higherHighs++;
-    }
-    if (candles[i].low > candles[i - 1].low && candles[i - 1].low > candles[i - 2].low) {
-      higherLows++;
-    }
-    if (candles[i].high < candles[i - 1].high && candles[i - 1].high < candles[i - 2].high) {
-      lowerHighs++;
-    }
-    if (candles[i].low < candles[i - 1].low && candles[i - 1].low < candles[i - 2].low) {
-      lowerLows++;
-    }
+function findSwings(candles, lookback = 3) {
+  const swings = { highs: [], lows: [] };
+  for (let i = lookback; i < candles.length - lookback; i++) {
+    const isHigh = candles.slice(i - lookback, i + lookback + 1).every(
+      (c, idx) => idx === lookback || c.high <= candles[i].high
+    );
+    const isLow = candles.slice(i - lookback, i + lookback + 1).every(
+      (c, idx) => idx === lookback || c.low >= candles[i].low
+    );
+    if (isHigh) swings.highs.push({ index: i, price: candles[i].high });
+    if (isLow) swings.lows.push({ index: i, price: candles[i].low });
   }
+  return swings;
+}
 
-  if (higherHighs >= 2 && higherLows >= 1) return "BULLISH";
-  if (lowerHighs >= 2 && lowerLows >= 1) return "BEARISH";
+function detectTrend(candles) {
+  if (candles.length < 8) return "RANGE";
+
+  const swings = findSwings(candles);
+  if (swings.highs.length < 2 || swings.lows.length < 2) return "RANGE";
+
+  const lastHigh = swings.highs[swings.highs.length - 1];
+  const prevHigh = swings.highs[swings.highs.length - 2];
+  const lastLow = swings.lows[swings.lows.length - 1];
+  const prevLow = swings.lows[swings.lows.length - 2];
+
+  if (lastHigh.price > prevHigh.price && lastLow.price > prevLow.price) {
+    return "BULLISH";
+  }
+  if (lastHigh.price < prevHigh.price && lastLow.price < prevLow.price) {
+    return "BEARISH";
+  }
   return "RANGE";
 }
 
 function detectLiquiditySweep(candles, trend) {
-  if (candles.length < 5) return false;
+  if (candles.length < 6) return false;
 
   const last = candles[candles.length - 1];
   const prev = candles[candles.length - 2];
+  const swings = findSwings(candles);
 
-  // Simple sweep detection
-  if (trend === "BULLISH") {
-    return last.low < prev.low && last.close > prev.low;
+  if (trend === "BULLISH" && swings.lows.length > 0) {
+    const recentLow = swings.lows[swings.lows.length - 1].price;
+    return last.low < recentLow && last.close > recentLow;
   }
-  if (trend === "BEARISH") {
-    return last.high > prev.high && last.close < prev.high;
+  if (trend === "BEARISH" && swings.highs.length > 0) {
+    const recentHigh = swings.highs[swings.highs.length - 1].price;
+    return last.high > recentHigh && last.close < recentHigh;
   }
   return false;
 }
@@ -60,10 +69,10 @@ function analyzeMarketStructure(candles, timeframe = "M5") {
 
   if (liquidityHunted && trend === "BULLISH") {
     signal = "BUY";
-    reason = "Bullish structure with liquidity sweep confirmation";
+    reason = "Bullish structure with confirmed liquidity sweep";
   } else if (liquidityHunted && trend === "BEARISH") {
     signal = "SELL";
-    reason = "Bearish structure with liquidity sweep confirmation";
+    reason = "Bearish structure with confirmed liquidity sweep";
   }
 
   return {
@@ -85,7 +94,6 @@ function analyzeMultiTimeframe(m30, m15, m5, m1) {
   let finalSignal = "NO TRADE";
   let finalReason = "Liquidity rules not fully confirmed across timeframes";
 
-  // Mandatory liquidity rules
   if (
     m30Analysis.trend === "BULLISH" &&
     m5Analysis.liquidityHunted &&
