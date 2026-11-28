@@ -5,6 +5,7 @@ console.log("Gold AI Engine is running!");
 console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
 console.log("Database URL loaded:", process.env.DATABASE_URL ? "Yes" : "No");
+console.log("Access Token loaded:", process.env.CTRADER_ACCESS_TOKEN ? "Yes" : "No");
 
 async function setupDatabase() {
   const client = new Client({
@@ -53,6 +54,10 @@ async function start() {
     console.log("Error:", err.message);
   });
 
+  connection.on("ProtoOAGetAccountListByAccessTokenRes", (payload) => {
+    console.log("Account list received:", JSON.stringify(payload));
+  });
+
   try {
     await connection.open();
     console.log("Connection opened, sending auth...");
@@ -63,6 +68,22 @@ async function start() {
     });
 
     console.log("Application auth request sent successfully!");
+
+    if (process.env.CTRADER_ACCESS_TOKEN) {
+      setTimeout(async () => {
+        try {
+          await connection.sendCommand("ProtoOAGetAccountListByAccessTokenReq", {
+            accessToken: process.env.CTRADER_ACCESS_TOKEN,
+          });
+          console.log("Account list request sent.");
+        } catch (err) {
+          console.log("Failed to request accounts:", err.message);
+        }
+      }, 2000);
+    } else {
+      console.log("Waiting for Access Token to request accounts...");
+    }
+
   } catch (err) {
     console.log("Auth or connection failed:", err.message);
   }
