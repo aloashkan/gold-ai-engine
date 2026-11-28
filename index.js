@@ -6,7 +6,7 @@ console.log("Client ID loaded:", process.env.CTRADER_CLIENT_ID ? "Yes" : "No");
 console.log("Client Secret loaded:", process.env.CTRADER_CLIENT_SECRET ? "Yes" : "No");
 console.log("Database URL loaded:", process.env.DATABASE_URL ? "Yes" : "No");
 
-async function testDatabase() {
+async function setupDatabase() {
   const client = new Client({
     connectionString: process.env.DATABASE_URL,
   });
@@ -14,13 +14,30 @@ async function testDatabase() {
   try {
     await client.connect();
     console.log("Connected to PostgreSQL successfully!");
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS candles (
+        id SERIAL PRIMARY KEY,
+        symbol VARCHAR(20) NOT NULL,
+        timeframe VARCHAR(10) NOT NULL,
+        open_time TIMESTAMP NOT NULL,
+        open DECIMAL,
+        high DECIMAL,
+        low DECIMAL,
+        close DECIMAL,
+        volume DECIMAL,
+        UNIQUE(symbol, timeframe, open_time)
+      );
+    `);
+
+    console.log("Candles table created or already exists.");
     await client.end();
   } catch (err) {
-    console.log("Database connection failed:", err.message);
+    console.log("Database setup failed:", err.message);
   }
 }
 
-testDatabase();
+setupDatabase();
 
 async function start() {
   const connection = new CTraderConnection({
