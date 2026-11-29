@@ -14,7 +14,7 @@ function analyzeNewsTrading(newsEvent, m30, m15, m5, m1) {
   };
 }
 
-// Strategy B: 10-Pip Liquidity Scalping (Improved Skeleton)
+// Strategy B: 10-Pip Liquidity Scalping
 function analyzeScalping(m30, m15, m5, m1) {
   const analysis = analyzeMultiTimeframe(m30, m15, m5, m1);
 
@@ -53,20 +53,36 @@ function analyzeScalping(m30, m15, m5, m1) {
   };
 }
 
-// Placeholder for future order execution
+// Improved order execution skeleton (still safe - no real order yet)
 async function executeScalpingOrder(connection, accountId, signal, symbolId) {
-  if (!connection || !accountId || !symbolId || signal.signal === "NO TRADE") {
-    console.log("Cannot execute order: missing data or NO TRADE");
-    return false;
+  if (!connection || !accountId || !symbolId) {
+    console.log("Order skipped: missing connection, accountId or symbolId");
+    return { success: false, reason: "Missing required data" };
   }
 
-  console.log("Order execution skeleton ready:");
-  console.log("Signal:", signal.signal);
-  console.log("Entry:", signal.entryPrice);
-  console.log("TP:", signal.takeProfit);
+  if (!signal || signal.signal === "NO TRADE") {
+    console.log("Order skipped: signal is NO TRADE");
+    return { success: false, reason: "NO TRADE signal" };
+  }
 
-  // Real ProtoOANewOrderReq will be added after Access Token is available
-  return true;
+  console.log("=== SCALPING ORDER SKELETON ===");
+  console.log("Account ID:", accountId);
+  console.log("Symbol ID:", symbolId);
+  console.log("Signal:", signal.signal);
+  console.log("Entry Price:", signal.entryPrice);
+  console.log("Take Profit:", signal.takeProfit);
+  console.log("Reason:", signal.reason);
+  console.log("M30 Trend:", signal.m30Trend);
+  console.log("===============================");
+
+  // Real order execution (ProtoOANewOrderReq) will be activated after Access Token is available
+  return {
+    success: true,
+    message: "Order skeleton executed (no real trade sent)",
+    signal: signal.signal,
+    entryPrice: signal.entryPrice,
+    takeProfit: signal.takeProfit,
+  };
 }
 
 module.exports = { analyzeNewsTrading, analyzeScalping, executeScalpingOrder };
