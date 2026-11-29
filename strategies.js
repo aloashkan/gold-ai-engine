@@ -53,16 +53,22 @@ function analyzeScalping(m30, m15, m5, m1) {
   };
 }
 
-// Improved order execution skeleton (still safe - no real order yet)
+// Improved order execution skeleton
 async function executeScalpingOrder(connection, accountId, signal, symbolId) {
-  if (!connection || !accountId || !symbolId) {
-    console.log("Order skipped: missing connection, accountId or symbolId");
-    return { success: false, reason: "Missing required data" };
-  }
+  const validation = {
+    hasConnection: !!connection,
+    hasAccountId: !!accountId,
+    hasSymbolId: !!symbolId,
+    hasValidSignal: signal && signal.signal && signal.signal !== "NO TRADE",
+  };
 
-  if (!signal || signal.signal === "NO TRADE") {
-    console.log("Order skipped: signal is NO TRADE");
-    return { success: false, reason: "NO TRADE signal" };
+  if (!validation.hasConnection || !validation.hasAccountId || !validation.hasSymbolId || !validation.hasValidSignal) {
+    console.log("Order skipped:", validation);
+    return {
+      success: false,
+      reason: "Missing required data",
+      validation,
+    };
   }
 
   console.log("=== SCALPING ORDER SKELETON ===");
@@ -75,13 +81,14 @@ async function executeScalpingOrder(connection, accountId, signal, symbolId) {
   console.log("M30 Trend:", signal.m30Trend);
   console.log("===============================");
 
-  // Real order execution (ProtoOANewOrderReq) will be activated after Access Token is available
   return {
     success: true,
-    message: "Order skeleton executed (no real trade sent)",
+    message: "Order skeleton ready (no real trade sent yet)",
     signal: signal.signal,
     entryPrice: signal.entryPrice,
     takeProfit: signal.takeProfit,
+    accountId,
+    symbolId,
   };
 }
 
