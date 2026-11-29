@@ -53,20 +53,21 @@ function analyzeScalping(m30, m15, m5, m1) {
   };
 }
 
-// Improved order execution skeleton
-async function executeScalpingOrder(connection, accountId, signal, symbolId) {
+// Improved order execution skeleton with lot size check
+async function executeScalpingOrder(connection, accountId, signal, symbolId, lotSize = 0.01) {
   const validation = {
     hasConnection: !!connection,
     hasAccountId: !!accountId,
     hasSymbolId: !!symbolId,
     hasValidSignal: signal && signal.signal && signal.signal !== "NO TRADE",
+    hasValidLotSize: lotSize > 0 && lotSize <= 10,
   };
 
-  if (!validation.hasConnection || !validation.hasAccountId || !validation.hasSymbolId || !validation.hasValidSignal) {
+  if (!validation.hasConnection || !validation.hasAccountId || !validation.hasSymbolId || !validation.hasValidSignal || !validation.hasValidLotSize) {
     console.log("Order skipped:", validation);
     return {
       success: false,
-      reason: "Missing required data",
+      reason: "Missing or invalid required data",
       validation,
     };
   }
@@ -77,6 +78,7 @@ async function executeScalpingOrder(connection, accountId, signal, symbolId) {
   console.log("Signal:", signal.signal);
   console.log("Entry Price:", signal.entryPrice);
   console.log("Take Profit:", signal.takeProfit);
+  console.log("Lot Size:", lotSize);
   console.log("Reason:", signal.reason);
   console.log("M30 Trend:", signal.m30Trend);
   console.log("===============================");
@@ -87,6 +89,7 @@ async function executeScalpingOrder(connection, accountId, signal, symbolId) {
     signal: signal.signal,
     entryPrice: signal.entryPrice,
     takeProfit: signal.takeProfit,
+    lotSize,
     accountId,
     symbolId,
   };
