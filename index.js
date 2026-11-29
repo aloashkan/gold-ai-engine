@@ -3,6 +3,7 @@ const { CTraderConnection } = require("@max89701/ctrader-layer");
 const { Client } = require("pg");
 const { analyzeMarketStructure, analyzeMultiTimeframe } = require("./analysis");
 const { analyzeNewsTrading, analyzeScalping } = require("./strategies");
+const { runScalpingBacktest } = require("./backtest");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -116,6 +117,21 @@ app.get("/news-test", (req, res) => {
   ];
 
   const result = analyzeNewsTrading("NFP", sample, sample, sample, sample);
+  res.json(result);
+});
+
+app.get("/backtest-test", async (req, res) => {
+  const sample = [];
+  for (let i = 0; i < 100; i++) {
+    const base = 2000 + Math.sin(i / 10) * 20;
+    sample.push({
+      high: base + 5,
+      low: base - 5,
+      close: base + Math.random() * 4 - 2,
+    });
+  }
+
+  const result = await runScalpingBacktest(sample);
   res.json(result);
 });
 
