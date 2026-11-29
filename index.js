@@ -2,7 +2,7 @@ const express = require("express");
 const { CTraderConnection } = require("@max89701/ctrader-layer");
 const { Client } = require("pg");
 const { analyzeMarketStructure, analyzeMultiTimeframe } = require("./analysis");
-const { analyzeNewsTrading, analyzeScalping } = require("./strategies");
+const { analyzeNewsTrading, analyzeScalping, executeScalpingOrder } = require("./strategies");
 const { runScalpingBacktest } = require("./backtest");
 
 const app = express();
@@ -132,6 +132,19 @@ app.get("/backtest-test", async (req, res) => {
   }
 
   const result = await runScalpingBacktest(sample);
+  res.json(result);
+});
+
+app.get("/order-test", async (req, res) => {
+  const sampleSignal = {
+    signal: "BUY",
+    entryPrice: 2026.50,
+    takeProfit: 2027.50,
+    reason: "Test signal for order skeleton",
+    m30Trend: "BULLISH",
+  };
+
+  const result = await executeScalpingOrder(null, 12345, sampleSignal, 1001);
   res.json(result);
 });
 
