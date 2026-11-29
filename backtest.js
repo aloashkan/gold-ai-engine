@@ -1,6 +1,6 @@
 const { analyzeScalping } = require("./strategies");
 
-// Simple backtest skeleton
+// Improved backtest skeleton
 async function runScalpingBacktest(candles) {
   if (!candles || candles.length < 50) {
     return { error: "Not enough candles for backtest" };
@@ -10,13 +10,13 @@ async function runScalpingBacktest(candles) {
   let wins = 0;
   let losses = 0;
   let noTrades = 0;
+  let totalPips = 0;
 
-  // Slide through historical candles
   for (let i = 30; i < candles.length - 10; i++) {
-    const m30 = candles.slice(i - 30, i);
-    const m15 = candles.slice(i - 15, i);
-    const m5 = candles.slice(i - 5, i);
-    const m1 = candles.slice(i - 1, i + 1);
+    const m30 = candles.slice(Math.max(0, i - 30), i);
+    const m15 = candles.slice(Math.max(0, i - 15), i);
+    const m5 = candles.slice(Math.max(0, i - 5), i);
+    const m1 = candles.slice(Math.max(0, i - 1), i + 1);
 
     const signal = analyzeScalping(m30, m15, m5, m1);
 
@@ -25,24 +25,32 @@ async function runScalpingBacktest(candles) {
       continue;
     }
 
-    // Check if target was hit in next candles (simple simulation)
     const entry = signal.entryPrice;
     const target = signal.takeProfit;
     let hit = false;
+    let pips = 0;
 
-    for (let j = i + 1; j < Math.min(i + 10, candles.length); j++) {
+    for (let j = i + 1; j < Math.min(i + 15, candles.length); j++) {
       if (signal.signal === "BUY" && candles[j].high >= target) {
         hit = true;
+        pips = 10;
         break;
       }
       if (signal.signal === "SELL" && candles[j].low <= target) {
         hit = true;
+        pips = 10;
         break;
       }
     }
 
+    if (!hit) {
+      pips = -5; // simple adverse movement assumption
+    }
+
     if (hit) wins++;
     else losses++;
+
+    totalPips += pips;
 
     results.push({
       index: i,
@@ -50,6 +58,7 @@ async function runScalpingBacktest(candles) {
       entry,
       target,
       result: hit ? "WIN" : "LOSS",
+      pips,
     });
   }
 
@@ -63,6 +72,8 @@ async function runScalpingBacktest(candles) {
     losses,
     noTrades,
     winRate: `${winRate}%`,
+    totalPips,
+    averagePips: totalSignals > 0 ? (totalPips / totalSignals).toFixed(2) : 0,
     sampleResults: results.slice(-5),
   };
 }
