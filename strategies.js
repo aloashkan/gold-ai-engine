@@ -1,16 +1,28 @@
 const { analyzeMultiTimeframe } = require("./analysis");
 
-// Strategy A: News Trading (Skeleton)
+// Strategy A: News Trading (Improved Skeleton)
 function analyzeNewsTrading(newsEvent, m30, m15, m5, m1) {
   const analysis = analyzeMultiTimeframe(m30, m15, m5, m1);
 
+  const initialDirection = analysis.finalSignal;
+  const entryPrice = analysis.m1.lastClose || null;
+
   return {
     strategy: "NEWS",
-    event: newsEvent || "Unknown",
-    signal: analysis.finalSignal,
-    reason: analysis.finalReason,
+    newsEvent: newsEvent || "Unknown",
+    releaseTime: "Not set",
     m30Trend: analysis.m30.trend,
-    ready: analysis.finalSignal !== "NO TRADE",
+    m15Liquidity: analysis.m15.liquidityHunted ? "Hunted" : "Not confirmed",
+    m5Confirmation: analysis.m5.liquidityHunted ? "Confirmed" : "Waiting",
+    m1Structure: analysis.m1.trend,
+    initialDirection,
+    entryPrice,
+    expectedFirstMovement: initialDirection === "BUY" ? "Up" : initialDirection === "SELL" ? "Down" : "Unclear",
+    firstLiquidityTarget: entryPrice ? (initialDirection === "BUY" ? entryPrice + 5 : entryPrice - 5) : null,
+    stopLoss: "Not used for news prediction",
+    analysisConfidence: analysis.m5.liquidityHunted ? "Medium" : "Low",
+    reason: analysis.finalReason,
+    ready: initialDirection !== "NO TRADE",
   };
 }
 
