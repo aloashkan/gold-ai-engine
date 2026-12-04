@@ -1,19 +1,19 @@
 const { analyzeScalping } = require("./strategies");
 
-// Backtest with more statistics
 async function runScalpingBacktest(candles) {
-  if (!candles || candles.length < 50) {
+  if (!candles || candles.length < 40) {
     return { error: "Not enough candles for backtest" };
   }
 
-  const results = [];
+  let signals = 0;
+  let buySignals = 0;
+  let sellSignals = 0;
   let wins = 0;
   let losses = 0;
   let noTrades = 0;
-  let buySignals = 0;
-  let sellSignals = 0;
   let totalPips = 0;
-  let maxAdverse = 0;
+  let maxAdverseExcursion = 0;
+  const results = [];
 
   for (let i = 30; i < candles.length - 10; i++) {
     const m30 = candles.slice(Math.max(0, i - 30), i);
@@ -28,72 +28,72 @@ async function runScalpingBacktest(candles) {
       continue;
     }
 
+    signals++;
     if (signal.signal === "BUY") buySignals++;
     if (signal.signal === "SELL") sellSignals++;
 
     const entry = signal.entryPrice;
     const target = signal.takeProfit;
-    let hit = false;
+    let result = "LOSS";
     let pips = 0;
-    let adverse = 0;
+    let maxAdverse = 0;
 
-    for (let j = i + 1; j < Math.min(i + 15, candles.length); j++) {
+    for (let j = i + 1; j < Math.min(i + 10, candles.length); j++) {
+      const candle = candles[j];
+
       if (signal.signal === "BUY") {
-        adverse = Math.max(adverse, entry - candles[j].low);
-        if (candles[j].high >= target) {
-          hit = true;
+        const adverse = entry - candle.low;
+        if (adverse > maxAdverse) maxAdverse = adverse;
+
+        if (candle.high >= target) {
+          result = "WIN";
           pips = 10;
           break;
         }
-      }
-      if (signal.signal === "SELL") {
-        adverse = Math.max(adverse, candles[j].high - entry);
-        if (candles[j].low <= target) {
-          hit = true;
+      } else if (signal.signal === "SELL") {
+        const adverse = candle.high - entry;
+        if (adverse > maxAdverse) maxAdverse = adverse;
+
+        if (candle.low <= target) {
+          result = "WIN";
           pips = 10;
           break;
         }
       }
     }
 
-    if (!hit) {
-      pips = -5;
-    }
-
-    maxAdverse = Math.max(maxAdverse, adverse);
-
-    if (hit) wins++;
+    if (result === "WIN") wins++;
     else losses++;
 
     totalPips += pips;
+    if (maxAdverse > maxAdverseExcursion) maxAdverseExcursion = maxAdverse;
 
     results.push({
       index: i,
       signal: signal.signal,
       entry,
       target,
-      result: hit ? "WIN" : "LOSS",
+      result,
       pips,
-      adverse: Number(adverse.toFixed(2)),
-      reason: signal.reason,
+      maxAdverse: Number(maxAdverse.toFixed(2)),
     });
   }
 
-  const totalSignals = wins + losses;
-  const winRate = totalSignals > 0 ? ((wins / totalSignals) * 100).toFixed(1) : 0;
+  const winRate = signals > 0 ? ((wins / signals) * 100).toFixed(1) : 0;
+  const avgPips = signals > 0 ? (totalPips / signals).toFixed(2) : 0;
 
   return {
     totalCandles: candles.length,
-    signals: totalSignals,
+    signals,
     buySignals,
     sellSignals,
     wins,
     losses,
     noTrades,
-    winRate: `${winRate}%`,
+    winRate: winRate + "%",
     totalPips,
-    averagePips: totalSignals > 0 ? (totalPips / totalSignals).toFixed(2) : 0,
-    maxAdverseExcursion: Number(maxAdverse.toFixed(2)),
+    averagePips: avgPips,
+    maxAdverseExcursion: Number(maxAdverseExcursion.toFixed(2)),
     sampleResults: results.slice(-5),
   };
 }
