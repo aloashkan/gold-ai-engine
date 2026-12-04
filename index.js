@@ -221,6 +221,10 @@ function connectToCTrader() {
     setTimeout(connectToCTrader, 10000);
   });
 
+  connection.on("message", (msg) => {
+    console.log("Received message:", JSON.stringify(msg).substring(0, 300));
+  });
+
   connection.on("ProtoOAGetAccountListByAccessTokenRes", async (payload) => {
     console.log("Account list received");
     if (payload.ctidTraderAccount && payload.ctidTraderAccount.length > 0) {
