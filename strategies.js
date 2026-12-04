@@ -65,7 +65,7 @@ function analyzeScalping(m30, m15, m5, m1) {
   };
 }
 
-// Improved order execution skeleton with lot size check
+// Improved order execution skeleton
 async function executeScalpingOrder(connection, accountId, signal, symbolId, lotSize = 0.01) {
   const validation = {
     hasConnection: !!connection,
@@ -93,6 +93,7 @@ async function executeScalpingOrder(connection, accountId, signal, symbolId, lot
   console.log("Lot Size:", lotSize);
   console.log("Reason:", signal.reason);
   console.log("M30 Trend:", signal.m30Trend);
+  console.log("Confidence:", signal.confidence || "Not set");
   console.log("===============================");
 
   return {
@@ -104,6 +105,7 @@ async function executeScalpingOrder(connection, accountId, signal, symbolId, lot
     lotSize,
     accountId,
     symbolId,
+    readyForRealTrade: false,
   };
 }
 
