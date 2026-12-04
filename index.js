@@ -227,7 +227,7 @@ function connectToCTrader() {
 
     try {
       await connection.sendCommand("ProtoOASymbolsListReq", {
-        ctidTraderAccountId: 2704892,
+        ctidTraderAccountId: 49071190,
       });
       console.log("Symbols list request sent.");
     } catch (err) {
@@ -258,9 +258,9 @@ function connectToCTrader() {
       if (process.env.CTRADER_ACCESS_TOKEN) {
         setTimeout(async () => {
           try {
-            console.log("Trying direct account auth with demo account 2704892...");
+            console.log("Trying direct account auth with IC Markets demo account 49071190...");
             await connection.sendCommand("ProtoOAAccountAuthReq", {
-              ctidTraderAccountId: 2704892,
+              ctidTraderAccountId: 49071190,
               accessToken: process.env.CTRADER_ACCESS_TOKEN,
             });
             console.log("Direct account auth request sent.");
