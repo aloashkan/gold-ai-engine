@@ -1,108 +1,128 @@
 function findSwings(candles, lookback = 3) {
-  const swings = { highs: [], lows: [] };
+  if (!candles || candles.length < lookback * 2 + 1) return [];
+
+  const swings = [];
   for (let i = lookback; i < candles.length - lookback; i++) {
-    const isHigh = candles.slice(i - lookback, i + lookback + 1).every(
-      (c, idx) => idx === lookback || c.high <= candles[i].high
-    );
-    const isLow = candles.slice(i - lookback, i + lookback + 1).every(
-      (c, idx) => idx === lookback || c.low >= candles[i].low
-    );
-    if (isHigh) swings.highs.push({ index: i, price: candles[i].high });
-    if (isLow) swings.lows.push({ index: i, price: candles[i].low });
+    const current = candles[i];
+    let isHigh = true;
+    let isLow = true;
+
+    for (let j = 1; j <= lookback; j++) {
+      if (candles[i - j].high >= current.high || candles[i + j].high >= current.high) {
+        isHigh = false;
+      }
+      if (candles[i - j].low <= current.low || candles[i + j].low <= current.low) {
+        isLow = false;
+      }
+    }
+
+    if (isHigh) swings.push({ type: "high", index: i, price: current.high });
+    if (isLow) swings.push({ type: "low", index: i, price: current.low });
   }
   return swings;
 }
 
-function detectTrend(candles) {
-  if (candles.length < 8) return "RANGE";
+function detectTrend(swings) {
+  if (swings.length < 4) return "RANGE";
 
-  const swings = findSwings(candles);
-  if (swings.highs.length < 2 || swings.lows.length < 2) return "RANGE";
+  const highs = swings.filter(s => s.type === "high").slice(-3);
+  const lows = swings.filter(s => s.type === "low").slice(-3);
 
-  const lastHigh = swings.highs[swings.highs.length - 1];
-  const prevHigh = swings.highs[swings.highs.length - 2];
-  const lastLow = swings.lows[swings.lows.length - 1];
-  const prevLow = swings.lows[swings.lows.length - 2];
+  if (highs.length >= 2 && lows.length >= 2) {
+    const higherHighs = highs[highs.length - 1].price > highs[highs.length - 2].price;
+    const higherLows = lows[lows.length - 1].price > lows[lows.length - 2].price;
+    const lowerHighs = highs[highs.length - 1].price < highs[highs.length - 2].price;
+    const lowerLows = lows[lows.length - 1].price < lows[lows.length - 2].price;
 
-  if (lastHigh.price > prevHigh.price && lastLow.price > prevLow.price) {
-    return "BULLISH";
-  }
-  if (lastHigh.price < prevHigh.price && lastLow.price < prevLow.price) {
-    return "BEARISH";
+    if (higherHighs && higherLows) return "BULLISH";
+    if (lowerHighs && lowerLows) return "BEARISH";
   }
   return "RANGE";
 }
 
-function detectLiquiditySweep(candles, trend) {
-  if (candles.length < 6) return false;
+function detectLiquiditySweep(candles, swings) {
+  if (!candles || candles.length < 5 || swings.length === 0) return false;
 
-  const last = candles[candles.length - 1];
-  const swings = findSwings(candles);
+  const lastCandle = candles[candles.length - 1];
+  const recentSwings = swings.slice(-6);
 
-  if (trend === "BULLISH" && swings.lows.length > 0) {
-    const recentLow = swings.lows[swings.lows.length - 1].price;
-    return last.low < recentLow && last.close > recentLow;
-  }
-  if (trend === "BEARISH" && swings.highs.length > 0) {
-    const recentHigh = swings.highs[swings.highs.length - 1].price;
-    return last.high > recentHigh && last.close < recentHigh;
-  }
-  return false;
-}
-
-function detectBOS(candles, trend) {
-  if (candles.length < 5) return false;
-  const last = candles[candles.length - 1];
-  const swings = findSwings(candles);
-
-  if (trend === "BULLISH" && swings.highs.length > 0) {
-    return last.close > swings.highs[swings.highs.length - 1].price;
-  }
-  if (trend === "BEARISH" && swings.lows.length > 0) {
-    return last.close < swings.lows[swings.lows.length - 1].price;
+  for (const swing of recentSwings) {
+    if (swing.type === "high" && lastCandle.high > swing.price && lastCandle.close < swing.price) {
+      return true;
+    }
+    if (swing.type === "low" && lastCandle.low < swing.price && lastCandle.close > swing.price) {
+      return true;
+    }
   }
   return false;
 }
 
-function detectCHoCH(candles, trend) {
-  if (candles.length < 8) return false;
-  const swings = findSwings(candles);
+function detectBOS(candles, swings, trend) {
+  if (swings.length < 2 || candles.length < 3) return false;
 
-  if (trend === "BULLISH" && swings.lows.length >= 2) {
-    return swings.lows[swings.lows.length - 1].price < swings.lows[swings.lows.length - 2].price;
+  const lastClose = candles[candles.length - 1].close;
+  const recentHighs = swings.filter(s => s.type === "high").slice(-2);
+  const recentLows = swings.filter(s => s.type === "low").slice(-2);
+
+  if (trend === "BULLISH" && recentHighs.length > 0) {
+    return lastClose > recentHighs[recentHighs.length - 1].price;
   }
-  if (trend === "BEARISH" && swings.highs.length >= 2) {
-    return swings.highs[swings.highs.length - 1].price > swings.highs[swings.highs.length - 2].price;
+  if (trend === "BEARISH" && recentLows.length > 0) {
+    return lastClose < recentLows[recentLows.length - 1].price;
   }
   return false;
 }
 
-function analyzeMarketStructure(candles, timeframe = "M5") {
+function detectCHoCH(candles, swings, trend) {
+  if (swings.length < 2 || candles.length < 3) return false;
+
+  const lastClose = candles[candles.length - 1].close;
+  const recentHighs = swings.filter(s => s.type === "high").slice(-2);
+  const recentLows = swings.filter(s => s.type === "low").slice(-2);
+
+  if (trend === "BULLISH" && recentLows.length > 0) {
+    return lastClose < recentLows[recentLows.length - 1].price;
+  }
+  if (trend === "BEARISH" && recentHighs.length > 0) {
+    return lastClose > recentHighs[recentHighs.length - 1].price;
+  }
+  return false;
+}
+
+function analyzeMarketStructure(candles, timeframe = "M1") {
   if (!candles || candles.length < 10) {
     return {
       signal: "NO TRADE",
-      reason: "Not enough candles for analysis",
+      reason: "Not enough candles",
       timeframe,
+      trend: "RANGE",
+      liquidityHunted: false,
+      bos: false,
+      choch: false,
+      lastClose: null,
     };
   }
 
-  const trend = detectTrend(candles);
-  const liquidityHunted = detectLiquiditySweep(candles, trend);
-  const bos = detectBOS(candles, trend);
-  const choch = detectCHoCH(candles, trend);
-  const last = candles[candles.length - 1];
+  const swings = findSwings(candles);
+  const trend = detectTrend(swings);
+  const liquidityHunted = detectLiquiditySweep(candles, swings);
+  const bos = detectBOS(candles, swings, trend);
+  const choch = detectCHoCH(candles, swings, trend);
+  const lastClose = candles[candles.length - 1].close;
 
   let signal = "NO TRADE";
   let reason = "No confirmed liquidity setup";
 
-  if (liquidityHunted && trend === "BULLISH" && bos && !choch) {
-    signal = "BUY";
-    reason = "Bullish structure + liquidity sweep + BOS (no CHoCH)";
-  } else if (liquidityHunted && trend === "BEARISH" && bos && !choch) {
-    signal = "SELL";
-    reason = "Bearish structure + liquidity sweep + BOS (no CHoCH)";
+  if (liquidityHunted && bos) {
+    if (trend === "BULLISH") {
+      signal = "BUY";
+      reason = "Liquidity sweep + BOS in bullish structure";
+    } else if (trend === "BEARISH") {
+      signal = "SELL";
+      reason = "Liquidity sweep + BOS in bearish structure";
+    }
   } else if (choch) {
-    reason = "Change of Character detected. Structure may be shifting.";
+    reason = "CHoCH detected, waiting for confirmation";
   }
 
   return {
@@ -113,48 +133,36 @@ function analyzeMarketStructure(candles, timeframe = "M5") {
     liquidityHunted,
     bos,
     choch,
-    lastClose: last.close,
+    lastClose,
+    swingCount: swings.length,
   };
 }
 
 function analyzeMultiTimeframe(m30, m15, m5, m1) {
-  const m30Analysis = analyzeMarketStructure(m30, "M30");
-  const m15Analysis = analyzeMarketStructure(m15, "M15");
-  const m5Analysis = analyzeMarketStructure(m5, "M5");
-  const m1Analysis = analyzeMarketStructure(m1, "M1");
+  const analysis = {
+    m30: analyzeMarketStructure(m30, "M30"),
+    m15: analyzeMarketStructure(m15, "M15"),
+    m5: analyzeMarketStructure(m5, "M5"),
+    m1: analyzeMarketStructure(m1, "M1"),
+  };
 
   let finalSignal = "NO TRADE";
-  let finalReason = "Liquidity rules not fully confirmed across timeframes";
+  let finalReason = "M30 is ranging. Waiting for clear liquidity sweep and confirmation.";
 
-  if (
-    m30Analysis.trend === "BULLISH" &&
-    m5Analysis.liquidityHunted &&
-    m1Analysis.signal === "BUY" &&
-    !m30Analysis.choch
-  ) {
+  if (analysis.m30.trend === "BULLISH" && analysis.m5.liquidityHunted && analysis.m1.signal === "BUY") {
     finalSignal = "BUY";
-    finalReason = "Bullish M30 + confirmed liquidity + BOS on lower timeframes";
-  } else if (
-    m30Analysis.trend === "BEARISH" &&
-    m5Analysis.liquidityHunted &&
-    m1Analysis.signal === "SELL" &&
-    !m30Analysis.choch
-  ) {
+    finalReason = "M30 bullish + M5 liquidity hunt + M1 confirmation";
+  } else if (analysis.m30.trend === "BEARISH" && analysis.m5.liquidityHunted && analysis.m1.signal === "SELL") {
     finalSignal = "SELL";
-    finalReason = "Bearish M30 + confirmed liquidity + BOS on lower timeframes";
-  } else if (m30Analysis.trend === "RANGE") {
-    finalReason = "M30 is ranging. Waiting for clear liquidity sweep and confirmation.";
-  } else if (m30Analysis.choch) {
-    finalReason = "M30 showing Change of Character. Waiting for clearer structure.";
+    finalReason = "M30 bearish + M5 liquidity hunt + M1 confirmation";
+  } else if (analysis.m30.trend !== "RANGE") {
+    finalReason = `M30 is ${analysis.m30.trend}. Waiting for clear liquidity sweep and confirmation.`;
   }
 
   return {
     finalSignal,
     finalReason,
-    m30: m30Analysis,
-    m15: m15Analysis,
-    m5: m5Analysis,
-    m1: m1Analysis,
+    ...analysis,
   };
 }
 
